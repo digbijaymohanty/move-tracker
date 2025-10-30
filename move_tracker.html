@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Daily Movement & Water Tracker</title>
+  <style>
+    body { font-family: Arial; background: #f7fcfe; max-width: 480px; margin: 15px auto; padding: 15px; border-radius: 10px; box-shadow: 0 0 12px #ccc; }
+    h2 { color: #3477c6; margin-bottom: 5px; }
+    .activity { margin: 10px 0; }
+    button { margin: 3px 1px 9px 2px; padding: 7px; font-size: 16px; border-radius: 6px; border: 1px solid #b8c8dd; background: #e9f2fa; cursor: pointer;}
+    #log { margin-top: 12px; border-top: 1px solid #b8c8dd; padding-top: 10px; }
+    label { margin-right: 9px; }
+    #chart { margin-top: 16px; background: #fff; padding: 10px; border-radius: 5px; border: 1px solid #e3e6eb;}
+  </style>
+</head>
+<body>
+  <h2>Daily Health & Movement Tracker</h2>
+  <div>
+    <label>Water Drink Reminder: </label> 
+    <select id="waterInterval">
+      <option value="60" selected>Every 1 hour</option>
+      <option value="90">Every 1.5 hours</option>
+      <option value="120">Every 2 hours</option>
+    </select>
+    <button onclick="enableWater()">Enable</button>
+  </div>
+  <div>
+    <label>Movement/Walk Reminder: </label> 
+    <select id="moveInterval">
+      <option value="30" selected>Every 30 minutes</option>
+      <option value="60">Every 1 hour</option>
+      <option value="90">Every 1.5 hours</option>
+      <option value="120">Every 2 hours</option>
+    </select>
+    <button onclick="enableMove()">Enable</button>
+  </div>
+  <div>
+    <label>Mini Exercise Reminder: </label> 
+    <select id="exerciseInterval">
+      <option value="120" selected>Every 2 hours</option>
+      <option value="180">Every 3 hours</option>
+      <option value="240">Every 4 hours</option>
+      <option value="60">Every 1 hour</option>
+    </select>
+    <button onclick="enableExercise()">Enable</button>
+  </div>
+  <div>
+    <label>Morning Yoga Reminder: </label>
+    <button onclick="enableYoga()">Enable</button>
+  </div>
+  <div class="activity">
+    <button onclick="logActivity('Water drank')">✔️ Drank Water</button>
+    <button onclick="logActivity('Walk')">✔️ Walked (any walk/move)</button>
+    <button onclick="logActivity('Jump/Mini Movement')">✔️ Jumped/Movement</button>
+    <button onclick="logActivity('Strength Exercise')">✔️ Strength Exercise</button>
+    <button onclick="logActivity('Morning Yoga')">✔️ Morning Yoga Done</button>
+  </div>
+  <div>
+    <button onclick="showChart()">Show Today’s Log & Chart</button>
+    <button onclick="clearLog()">Clear Today’s Log</button>
+  </div>
+  <div id="log"></div>
+  <div id="chart"></div>
+  <script>
+    // Notification permissions
+    function requestNotify(callback){
+      if(window.Notification){
+        if(Notification.permission==="granted"){ callback(); }
+        else if(Notification.permission!=="denied"){
+          Notification.requestPermission().then(permission=>{
+            if(permission==="granted"){ callback(); }
+          });
+        }
+      }
+    }
+    // Reminder timers
+    let waterTimer, moveTimer, exerciseTimer, yogaTimer;
+
+    function enableWater(){
+      clearInterval(waterTimer);
+      let min = document.getElementById("waterInterval").value;
+      requestNotify(()=>{
+        waterTimer = setInterval(()=>{
+          new Notification("💧 Time to drink water!");
+        }, min*60*1000);
+        alert("Water reminders enabled!");
+      });
+    }
+    function enableMove(){
+      clearInterval(moveTimer);
+      let min = document.getElementById("moveInterval").value;
+      requestNotify(()=>{
+        moveTimer = setInterval(()=>{
+          new Notification("🚶‍♂️ Time for a walk or movement!");
+        }, min*60*1000);
+        alert("Movement reminders enabled!");
+      });
+    }
+    function enableExercise(){
+      clearInterval(exerciseTimer);
+      let min = document.getElementById("exerciseInterval").value;
+      requestNotify(()=>{
+        exerciseTimer = setInterval(()=>{
+          new Notification("🏃 Mini exercise break (squats, jumps, push-ups)!");
+        }, min*60*1000);
+        alert("Exercise reminders enabled!");
+      });
+    }
+    function enableYoga(){
+      clearTimeout(yogaTimer);
+      requestNotify(()=>{
+        // Calculate ms until next 6am
+        let now = new Date();
+        let yogaTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 6, 0, 0);
+        if (now > yogaTime) yogaTime.setDate(yogaTime.getDate() + 1);
+        let delay = yogaTime - now;
+        yogaTimer = setTimeout(function yogaRepeat(){
+          new Notification("🧘 Time for Morning Yoga!");
+          // Schedule again for next day
+          yogaTimer = setTimeout(yogaRepeat, 24*60*60*1000);
+        }, delay);
+        alert("Morning Yoga reminders enabled! Will notify daily at 6:00 AM.");
+      });
+    }
+    // Activity logging - store in session/local storage
+    function logActivity(type){
+      let log = JSON.parse(localStorage.getItem('trackLog')||'[]');
+      log.push({activity:type, time:new Date().toLocaleTimeString()});
+      localStorage.setItem('trackLog',JSON.stringify(log));
+      showChart(); // Update chart
+    }
+    function showChart(){
+      let log = JSON.parse(localStorage.getItem('trackLog')||'[]');
+      document.getElementById('log').innerHTML =
+        "<b>Today's Activities:</b><br>" +
+        (log.length ? log.map(e=>e.time+' - '+e.activity).join('<br>') : 'No activities logged yet.');
+      
+      // Summary chart
+      let summary = {"Water drank":0,"Walk":0,"Jump/Mini Movement":0,"Strength Exercise":0,"Morning Yoga":0};
+      log.forEach(e=>{ if(summary[e.activity]!==undefined) summary[e.activity]++; });
+      document.getElementById('chart').innerHTML =
+        "<b>Activity Chart:</b><br>" +
+        "<table style='width:90%;margin:auto;text-align:left'>" +
+        "<tr><th>Activity</th><th>Count</th></tr>" +
+        Object.keys(summary).map(act=>"<tr><td>"+act+"</td><td>"+summary[act]+"</td></tr>").join('') +
+        "</table>";
+    }
+    function clearLog(){
+      localStorage.removeItem('trackLog');
+      showChart();
+    }
+  </script>
+</body>
+</html>
